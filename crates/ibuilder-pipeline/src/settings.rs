@@ -662,6 +662,7 @@ pub fn settable_switches() -> BTreeSet<&'static str> {
     out.extend(GAMEAPP_ENGINE_SWITCHES);
     for set in [
         &PRESET_MEMORY_VALUES[..],
+        &PRESET_ECO_6GB_A16_VALUES[..],
         &PRESET_PERF_8GB_VALUES[..],
         &PRESET_QUALITY_40_VALUES[..],
         &PRESET_TURBO_FPS_VALUES[..],
@@ -788,10 +789,33 @@ pub const DYNAMIC_RESOLUTION_GAMES: [&str; 3] =
 pub const PRESET_ENV: &str = "DM_PRESET";
 pub const PRESET_STANDARD: &str = "standard";
 pub const PRESET_MEMORY: &str = "memory";
+pub const PRESET_ECO_6GB_A16: &str = "eco_6gb_a16";
 pub const PRESET_PERF_8GB: &str = "performance_8gb";
 pub const PRESET_QUALITY_40: &str = "quality_40";
 pub const PRESET_TURBO_FPS: &str = "turbo_fps";
 pub const PRESET_COOLBOOST: &str = "coolboost";
+
+/// Tuned for pre-A17 Pro 6 GB iPhones (iPhone 14 Pro / 14 Pro Max / A14–A16): Handheld 30 FPS + MetalFX 0.59x + Memoryless/MSAA + Mip-drop 1 + GPU BC1–3→ASTC 4×4 (`DM_NO_BC_ASTC=all`) + low-memory mode + thermal gearbox + gentle background PSO prewarm.
+#[rustfmt::skip]
+pub const PRESET_ECO_6GB_A16_VALUES: [(&str, &str); 17] = [
+    ("DM_OPMODE", "0"),
+    ("DM_FPS_TARGET", "30"),
+    ("DM_PRESENT_UPSCALE", "metalfx"),
+    ("DM_PRESENT_SHARP", "0.25"),
+    ("DM_RENDER_SCALE", "0.59"),
+    ("DM_FX_DYNIN", "1"),
+    ("DM_LOW_MEMORY", "1"),
+    ("DM_NVN_MEMLESS", "1"),
+    ("DM_NVN_MS_FUSE", "1"),
+    ("DM_NVN_TEX_MIP_SKIP", "1"),
+    ("DM_NO_BC_ASTC", "all"),
+    ("DM_HEAT_GEARS", "1"),
+    ("DM_PSO_PREBUILD", "0"),
+    ("DM_PSO_PREPARE_TAIL", "1"),
+    ("DM_PSO_TAIL_QOS", "background"),
+    ("DM_PSO_TAIL_THREADS", "1"),
+    ("DM_PSO_SEEN_FIRST", "1"),
+];
 
 #[rustfmt::skip]
 pub const PRESET_PERF_8GB_VALUES: [(&str, &str); 14] = [
@@ -943,6 +967,7 @@ pub fn preset_default(tid: &str) -> &'static str {
 pub fn preset_values(name: &str) -> &'static [(&'static str, &'static str)] {
     match name {
         PRESET_MEMORY => &PRESET_MEMORY_VALUES,
+        PRESET_ECO_6GB_A16 => &PRESET_ECO_6GB_A16_VALUES,
         PRESET_PERF_8GB => &PRESET_PERF_8GB_VALUES,
         PRESET_QUALITY_40 => &PRESET_QUALITY_40_VALUES,
         PRESET_TURBO_FPS => &PRESET_TURBO_FPS_VALUES,
@@ -1106,6 +1131,14 @@ pub fn preset_rows(name: &str, tid: &str) -> Vec<(&'static str, String)> {
     match env.get("DM_NVN_NO_TRILINEAR").copied() {
         Some("1") => rows.push(("no_trilinear", "1".into())),
         Some("0") => rows.push(("no_trilinear", "0".into())),
+        _ => {}
+    }
+    if let Some(m @ ("all" | "bc1" | "0")) = env.get("DM_NO_BC_ASTC").copied() {
+        rows.push(("no_bc_astc", m.into()));
+    }
+    match env.get("DM_HEAT_GEARS").copied() {
+        Some("1") => rows.push(("heat_gears", "1".into())),
+        Some("0") => rows.push(("heat_gears", "0".into())),
         _ => {}
     }
     if let Some(v @ ("1" | "2")) = env.get("DM_NVN_ANISO_CAP").copied() {

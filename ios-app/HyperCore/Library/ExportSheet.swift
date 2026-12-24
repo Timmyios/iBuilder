@@ -23,6 +23,8 @@ struct ExportSheet: View {
     @State private var didDefaultShaders = false
     @State private var didDefaultRomfs = false
     @State private var fileSaveFeedback: (text: String, ok: Bool)?
+    @State private var zippingCompanion = false
+    @State private var companionZipURL: URL?
     /// « Sauvegarde NAS »: the NAS the exported app sends its saves to ("" none), and whether its password or key goes into the IPA
     @State private var nasSourceId = ""
     @State private var nasWithSecret = false
@@ -689,6 +691,64 @@ struct ExportSheet: View {
                 }
                 if let pack = export.resultShaderPack, FileManager.default.fileExists(atPath: pack.path) {
                     companionSaveButton(pack, title: "Enregistrer le pack de shaders", icon: "cpu", tint: palette.bright)
+                }
+                let splitFiles: [URL] = [
+                    (export.resultOmittedRomfs ? export.resultRomfs : nil),
+                    export.resultShaderPack
+                ].compactMap { $0 }.filter { FileManager.default.fileExists(atPath: $0.path) }
+                if !splitFiles.isEmpty, let folder = export.resultFolder {
+                    Button {
+                        if let existingZip = companionZipURL, FileManager.default.fileExists(atPath: existingZip.path) {
+                            ExportDocumentPresenter.shared.present(url: existingZip) { ok, msg in
+                                if let msg { fileSaveFeedback = (msg, ok) }
+                            }
+                            return
+                        }
+                        zippingCompanion = true
+                        fileSaveFeedback = nil
+                        let gName = game.name
+                        let gId = game.id
+                        Task.detached(priority: .userInitiated) {
+                            do {
+                                let zipURL = try ExportCompanionLogic.createCompanionZip(
+                                    gameName: gName,
+                                    titleId: gId,
+                                    files: splitFiles,
+                                    in: folder
+                                )
+                                await MainActor.run {
+                                    zippingCompanion = false
+                                    companionZipURL = zipURL
+                                    ExportDocumentPresenter.shared.present(url: zipURL) { ok, msg in
+                                        if let msg { fileSaveFeedback = (msg, ok) }
+                                    }
+                                }
+                            } catch {
+                                await MainActor.run {
+                                    zippingCompanion = false
+                                    fileSaveFeedback = (error.localizedDescription, false)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if zippingCompanion {
+                                ProgressView().tint(Theme.ok)
+                            } else {
+                                Image(systemName: "doc.zipper").font(.system(size: 13, weight: .semibold))
+                            }
+                            Text(zippingCompanion ? "Création du .zip compagnon…" : "Enregistrer Split Data (.zip)")
+                                .font(Theme.body(13, .semibold))
+                        }
+                        .foregroundStyle(Theme.ok)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(Capsule().fill(Theme.ok.opacity(0.14)))
+                        .overlay(Capsule().strokeBorder(Theme.ok.opacity(0.5)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(zippingCompanion)
+                    .accessibilityIdentifier("export-split-companion-zip")
                 }
                 if let fileSaveFeedback {
                     Text(fileSaveFeedback.text)

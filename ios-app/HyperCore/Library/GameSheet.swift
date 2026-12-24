@@ -537,6 +537,7 @@ struct GameSheet: View {
                     ForEach([
                         ("standard", String(localized: "Standard")),
                         ("memory", String(localized: "Mémoire")),
+                        ("eco_6gb_a16", String(localized: "Éco 6 Go (A16)")),
                         ("performance_8gb", String(localized: "Éco 8 Go")),
                         ("coolboost", "CoolBoost"),
                         ("turbo_fps", "Turbo FPS"),

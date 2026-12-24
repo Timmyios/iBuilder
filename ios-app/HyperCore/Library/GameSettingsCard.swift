@@ -10,7 +10,7 @@ enum GameSettingsFile {
 
     /// key of settings.tsv -> the values the core accepts for it (`auto` is « leave it to the game or the profile »: the core ignores it).
     static let accepted: [String: [String]] = [
-        "DM_PRESET": ["standard", "memory", "performance_8gb", "quality_40", "turbo_fps", "coolboost"],
+        "DM_PRESET": ["standard", "memory", "eco_6gb_a16", "performance_8gb", "quality_40", "turbo_fps", "coolboost"],
         "mode": ["auto", "handheld", "docked"],
         "fps": ["auto", "30", "40", "60", "120"],
         "picture": ["fit", "fill", "stretch"],
@@ -532,6 +532,7 @@ enum GameSettingsFile {
     static func presetDisplayName(_ key: String) -> String {
         switch key {
         case "memory": return String(localized: "Mémoire")
+        case "eco_6gb_a16": return String(localized: "Éco 6 Go (A16)")
         case "performance_8gb": return String(localized: "Éco 8 Go")
         case "quality_40": return String(localized: "Fluide 40")
         case "coolboost": return "CoolBoost"
@@ -802,6 +803,7 @@ struct LanPeersField: View {
     let id: String
     @State private var text = ""
     @State private var invalid = false
+    @State private var showLobbies = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -812,6 +814,18 @@ struct LanPeersField: View {
                     title: "Pairs LAN",
                     message: "Adresses IPv4 d'autres joueurs sur le même réseau (séparées par des virgules), si la découverte automatique ne suffit pas."
                 )
+                Spacer(minLength: 6)
+                Button {
+                    showLobbies = true
+                } label: {
+                    Label("Lobbies & Pairs", systemImage: "person.2.wave.2")
+                        .font(Theme.body(11, .semibold))
+                        .foregroundStyle(Theme.ok)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.ok.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("game-lan-lobbies")
             }
             HStack(spacing: 8) {
                 TextField("192.168.1.10, 192.168.1.11", text: $text)
@@ -851,6 +865,12 @@ struct LanPeersField: View {
             text = GameSettingsFile.value(id, LanPeersLogic.key) ?? ""
             invalid = false
         }
+        .sheet(isPresented: $showLobbies) {
+            LDNLobbySheet(titleId: id) { applied in
+                text = applied
+                invalid = false
+            }
+        }
     }
 
     private func commit() {
@@ -888,6 +908,7 @@ struct ProfilePicker: View {
     private static let coreProfiles: [Profile] = [
         .init(key: "standard", title: "Standard", line: "Les réglages du jeu tels quels"),
         .init(key: "memory", title: "Mémoire", line: "30 images/s, 3D à moitié taille, préparation des shaders douce"),
+        .init(key: "eco_6gb_a16", title: "Éco 6 Go (A16)", line: "iPhone 14 Pro / A16 : 30 fps, MetalFX, BC→ASTC, mémoire basse, anti-chauffe"),
         .init(key: "performance_8gb", title: "Éco 8 Go", line: "30 images/s, 3D réduite, MetalFX équilibré, préparation des shaders douce"),
         .init(key: "quality_40", title: "Fluide 40", line: "40 images/s, MetalFX qualité"),
     ]

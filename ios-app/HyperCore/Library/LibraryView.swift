@@ -579,6 +579,7 @@ struct ItemMenu: View {
                 Menu {
                     Button { GameSettingsFile.applyBuiltInPreset("standard", to: tid); shelf.flashNotice(String(localized: "Profil Standard appliqué.")) } label: { Text("Standard") }
                     Button { GameSettingsFile.applyBuiltInPreset("memory", to: tid); shelf.flashNotice(String(localized: "Profil Mémoire appliqué.")) } label: { Text("Mémoire") }
+                    Button { GameSettingsFile.applyBuiltInPreset("eco_6gb_a16", to: tid); shelf.flashNotice(String(localized: "Profil Éco 6 Go (A16) appliqué.")) } label: { Text("Éco 6 Go (A16)") }
                     Button { GameSettingsFile.applyBuiltInPreset("performance_8gb", to: tid); shelf.flashNotice(String(localized: "Profil Éco 8 Go appliqué.")) } label: { Text("Éco 8 Go") }
                     if GameSettingsFile.supports40(tid) {
                         Button { GameSettingsFile.applyBuiltInPreset("quality_40", to: tid); shelf.flashNotice(String(localized: "Profil Fluide 40 appliqué.")) } label: { Text("Fluide 40") }

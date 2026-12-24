@@ -19,6 +19,65 @@ enum ExportCompanionLogic {
     static let romfsName = "RomFS.img"
     static let recordName = ".ipa-export.tsv"
     static func packName(titleId: String) -> String { "\(titleId.uppercased()).shaders.tar" }
+    static func companionZipName(name: String, titleId: String) -> String {
+        "\(folderName(name: name, titleId: titleId))-SplitData.zip"
+    }
+
+    /// Bundles the split companion files (`RomFS.img` and/or `<TITLEID>.shaders.tar`) plus a short README
+    /// into a single `.zip` archive in `outputDirectory` using hardlinks (no pre-zip duplication) and
+    /// Foundation's `NSFileCoordinator` `.forUploading`.
+    static func createCompanionZip(gameName: String, titleId: String, files: [URL], in outputDirectory: URL) throws -> URL {
+        let fm = FileManager.default
+        let existing = files.filter { fm.fileExists(atPath: $0.path) }
+        guard !existing.isEmpty else {
+            throw NSError(domain: "ExportCompanionLogic", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "No split companion files found to archive."
+            ])
+        }
+        let base = folderName(name: gameName, titleId: titleId)
+        let stageRoot = fm.temporaryDirectory.appendingPathComponent(".splitzip-\(UUID().uuidString)", isDirectory: true)
+        let stageDir = stageRoot.appendingPathComponent("\(base)-SplitData", isDirectory: true)
+        try fm.createDirectory(at: stageDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: stageRoot) }
+
+        var includedNames: [String] = []
+        for src in existing {
+            let dst = stageDir.appendingPathComponent(src.lastPathComponent)
+            do {
+                try fm.linkItem(at: src, to: dst)
+            } catch {
+                try fm.copyItem(at: src, to: dst)
+            }
+            includedNames.append(src.lastPathComponent)
+        }
+        let readme = """
+        \(gameName) (\(titleId.uppercased())) — Split IPA Companion Data
+        ================================================================
+        Included files:
+        \(includedNames.map { "- \($0)" }.joined(separator: "\n"))
+
+        How to use:
+        1. Sideload the small .ipa (SideStore, AltStore, FlareStore, or LiveContainer).
+        2. Unzip this archive in the iOS Files app.
+        3. Open the exported game app and use its Import buttons to import RomFS.img and/or the .shaders.tar pack.
+        """
+        try readme.write(to: stageDir.appendingPathComponent("README.txt"), atomically: true, encoding: .utf8)
+
+        let destZip = outputDirectory.appendingPathComponent(companionZipName(name: gameName, titleId: titleId))
+        let coordinator = NSFileCoordinator()
+        var coordError: NSError?
+        var copyError: Error?
+        coordinator.coordinate(readingItemAt: stageDir, options: .forUploading, error: &coordError) { zippedURL in
+            do {
+                if fm.fileExists(atPath: destZip.path) { try fm.removeItem(at: destZip) }
+                try fm.copyItem(at: zippedURL, to: destZip)
+            } catch {
+                copyError = error
+            }
+        }
+        if let err = coordError ?? copyError { throw err }
+        return destZip
+    }
 
     /// What a killed export left in `Exports/` (`folder` nil) or in one of its game folders: files it was still writing, never shown as an export. The core writes each file
     /// under `<name>.part` first, in folders of its own (`.export-<pid>-<n>`, `.aoc-<pid>-<n>`).
